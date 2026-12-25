@@ -98,10 +98,10 @@ first 386).
 | | |
 |---|---|
 | Frontend | Next.js 16, React 19, Tailwind CSS 4, Base UI (via shadcn), next-themes, react-markdown · on Vercel |
-| Backend | FastAPI (native SSE), OpenAI SDK against Groq and Gemini, Pydantic, `limits` · Docker on Render |
+| Backend | FastAPI (native SSE), OpenAI SDK against Groq and Gemini, Pydantic, `limits` · Docker on Railway |
 | Retrieval | fastembed (MiniLM, ONNX), bm25s, rapidfuzz, NumPy |
 | Data | PokeAPI CSVs → SQLite, built offline by `ingest/` |
-| Tests | 68 backend tests (tools, routing, streaming, fallbacks) and 9 for the data pipeline |
+| Tests | 91 backend tests (tools, routing, streaming, fallbacks, security) and 9 for the data pipeline |
 
 ```
 frontend/   Next.js app: the retro chat UI

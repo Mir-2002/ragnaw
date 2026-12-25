@@ -8,7 +8,7 @@ a failed round trip first. Fallback only happens before the first token is strea
 import logging
 import re
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -78,7 +78,11 @@ class LLMRouter:
         self.providers = providers
         self.max_tokens = max_tokens
         self.clients = {
-            p.name: AsyncOpenAI(api_key=p.api_key, base_url=p.base_url, timeout=timeout)
+            # The SDK retries twice by default, spending quota and time on a provider that
+            # just failed; the next provider is the retry.
+            p.name: AsyncOpenAI(
+                api_key=p.api_key, base_url=p.base_url, timeout=timeout, max_retries=0
+            )
             for p in providers
         }
         self.cooldown_until: dict[str, float] = {}
@@ -113,7 +117,7 @@ class LLMRouter:
         tools: list[dict[str, Any]],
         tool_choice: str = "auto",
         prefer: str | None = None,
-    ) -> AsyncIterator[Token | Turn]:
+    ) -> AsyncGenerator[Token | Turn]:
         """Yield Tokens as the answer streams, then one Turn with the full result."""
         for provider in self._order(prefer):
             started = False

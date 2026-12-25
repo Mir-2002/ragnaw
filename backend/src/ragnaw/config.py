@@ -42,9 +42,17 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 30
     # Includes reasoning tokens, so leave headroom above the visible answer length.
     max_answer_tokens: int = 1000
+    # Whole answer, across tool rounds and provider fallbacks. llm_timeout_seconds only
+    # bounds each wait for data, so a slow trickle could otherwise run for minutes.
+    max_answer_seconds: float = 90
 
     # Comma-separated so it can be set as a plain HF Space variable.
     cors_origins: str = "http://localhost:3000"
+
+    # Swagger UI and the OpenAPI schema; not needed in production.
+    enable_docs: bool = False
+    # Far above the largest valid question (500 characters, JSON-escaped, is ~6 KB).
+    max_body_bytes: int = 16 * 1024
 
     max_question_chars: int = 500
     # Tool-calling rounds per question; one more call then forces a final answer.
@@ -54,6 +62,10 @@ class Settings(BaseSettings):
 
     # `limits` syntax. Per visitor IP, and across everyone to protect the shared free quotas.
     chat_rate_limit: str = "6/minute;40/day"
+    # Header the host's proxy puts the visitor's IP in (Railway: x-real-ip). Only set one
+    # that the proxy always overwrites: otherwise visitors can send their own and dodge the
+    # per-IP limit. Empty uses the connecting address, which behind a proxy is the proxy.
+    client_ip_header: str = ""
     # Kept under provider capacity (~11 questions/min, ~585/day across Groq and Gemini),
     # so overflow gets a clean 429 instead of burning quota on calls that fail.
     chat_global_rate_limit: str = "10/minute;500/day"

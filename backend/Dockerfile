@@ -1,4 +1,5 @@
-FROM python:3.12-slim
+# Pinned by digest; Dependabot proposes updates.
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.20 /uv /bin/uv
 
@@ -25,9 +26,10 @@ ENV HF_HUB_OFFLINE=1
 COPY --chown=user . .
 RUN uv sync --frozen --no-dev
 
-# Hosts assign the port through PORT (Render defaults it to 10000); 7860 otherwise.
+# Hosts assign the port through PORT (Railway and Render both do); 7860 otherwise.
 ENV PORT=7860
 EXPOSE 7860
-# --proxy-headers so request.client is the visitor's IP behind the host's proxy (needed
-# for rate limiting). exec keeps uvicorn as PID 1 so it receives shutdown signals.
-CMD ["sh", "-c", "exec uvicorn ragnaw.main:app --host 0.0.0.0 --port \"$PORT\" --proxy-headers --forwarded-allow-ips '*'"]
+# No --forwarded-allow-ips '*': it takes the visitor's IP from the first X-Forwarded-For
+# entry, which visitors can write themselves. Set CLIENT_IP_HEADER on the host instead.
+# exec keeps uvicorn as PID 1 so it receives shutdown signals.
+CMD ["sh", "-c", "exec uvicorn ragnaw.main:app --host 0.0.0.0 --port \"$PORT\" --no-proxy-headers"]

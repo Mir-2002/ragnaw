@@ -20,7 +20,7 @@ cd "$(dirname "$0")/../backend"
 
 $UVX --from huggingface_hub hf upload "$HF_SPACE" . . --repo-type=space \
   --exclude ".venv/*" \
-  --exclude ".env" \
+  --exclude ".env*" \
   --exclude "*__pycache__*" \
   --exclude ".pytest_cache/*" \
   --exclude ".ruff_cache/*" \
