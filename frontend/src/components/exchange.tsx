@@ -106,8 +106,11 @@ function Markdown({ text }: { text: string }) {
     <div className="px-answer">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        // The model is never given URLs, so any link or image in an answer is made up (or
+        // was asked for). Keep a link's text; the source cards have the real links.
+        disallowedElements={["a", "img"]}
+        unwrapDisallowed
         components={{
-          a: (props) => <a {...withoutNode(props)} target="_blank" rel="noreferrer" />,
           table: (props) => (
             <div className="overflow-x-auto">
               <table {...withoutNode(props)} />

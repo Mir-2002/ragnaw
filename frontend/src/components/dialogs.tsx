@@ -144,6 +144,10 @@ export function AboutDialog(props: DialogProps) {
           Answers are written only from what those lookups return, and the sources under each
           answer show what was used.
         </p>
+        <p>
+          Your questions are sent to Groq and Google to be answered, so leave out anything
+          personal.
+        </p>
         <p className="text-[var(--ink-soft)]">
           Unofficial fan project. Pokémon © Nintendo, Game Freak, Creatures. Data and sprites
           from{" "}
