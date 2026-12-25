@@ -6,6 +6,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel
 
 from ragnaw.config import Settings, get_settings
+from ragnaw.rate_limit import client_key
 
 router = APIRouter()
 
@@ -28,7 +29,7 @@ def accepted_question(
     if len(question) > settings.max_question_chars:
         raise HTTPException(422, f"Keep questions under {settings.max_question_chars} characters.")
 
-    client = request.client.host if request.client else "unknown"
+    client = client_key(request, settings.client_ip_header)
     retry_after = request.app.state.rate_limiter.hit(client)
     if retry_after is not None:
         raise HTTPException(

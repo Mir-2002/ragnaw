@@ -4,9 +4,10 @@ Events, in order: any number of `status` (one per tool call) and `token` (answer
 then `sources`, then `done`. On failure, a single `error` replaces the rest.
 """
 
+import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -42,7 +43,7 @@ class Streamer(Protocol):
         tools: list[dict[str, Any]],
         tool_choice: str = "auto",
         prefer: str | None = None,
-    ) -> AsyncIterator[Token | Turn]: ...
+    ) -> AsyncGenerator[Token | Turn]: ...
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,25 @@ def cited(sources: list[dict], question: str, answer: str) -> list[dict]:
     return list(kept.values())
 
 
+async def until(
+    deadline: float, items: AsyncGenerator[Token | Turn]
+) -> AsyncGenerator[Token | Turn]:
+    """Pass items through, raising TimeoutError if one isn't ready by the deadline.
+
+    The timeout covers each wait, not the yields, so it never fires in the consumer's code.
+    """
+    try:
+        while True:
+            try:
+                async with asyncio.timeout_at(deadline):
+                    item = await anext(items)
+            except StopAsyncIteration:
+                return
+            yield item
+    finally:
+        await items.aclose()
+
+
 class Agent:
     def __init__(
         self,
@@ -115,11 +135,13 @@ class Agent:
         tools: ToolBox,
         max_tool_rounds: int,
         max_tool_result_chars: int,
+        max_answer_seconds: float = 90,
     ):
         self.router = router
         self.tools = tools
         self.max_tool_rounds = max_tool_rounds
         self.max_tool_result_chars = max_tool_result_chars
+        self.max_answer_seconds = max_answer_seconds
 
     async def answer(self, question: str) -> AsyncIterator[Event]:
         messages: list[dict[str, Any]] = [
@@ -129,6 +151,7 @@ class Agent:
         sources: dict[str, dict] = {}  # by URL
         answer: list[str] = []
         provider: str | None = None
+        deadline = asyncio.get_running_loop().time() + self.max_answer_seconds
 
         try:
             for round_ in range(self.max_tool_rounds + 1):
@@ -137,11 +160,12 @@ class Agent:
                 # gpt-oss tries a call anyway.)
                 last = round_ == self.max_tool_rounds
                 turn: Turn | None = None
-                async for item in self.router.stream(
+                stream = self.router.stream(
                     messages,
                     [] if last else self.tools.specs,
                     prefer=provider,
-                ):
+                )
+                async for item in until(deadline, stream):
                     if isinstance(item, Token):
                         answer.append(item.text)
                         yield Event("token", {"text": item.text})
@@ -182,6 +206,15 @@ class Agent:
                             "content": fit(result.data, self.max_tool_result_chars),
                         }
                     )
+        except TimeoutError:
+            logger.warning("Answer stopped after %.0fs", self.max_answer_seconds)
+            if answer:
+                yield Event("sources", cited(list(sources.values()), question, "".join(answer)))
+                yield Event(
+                    "done", {"provider": provider or "", "rounds": round_ + 1, "truncated": True}
+                )
+            else:
+                yield Event("error", {"message": BUSY_MESSAGE})
         except ProvidersUnavailable:
             yield Event("error", {"message": BUSY_MESSAGE})
         except Exception:  # the stream's last stop: report instead of cutting it off
